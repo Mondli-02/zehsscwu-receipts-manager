@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ZEHSSCWU Receipt Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Open+Sans:wght@400;600&family=Playfair+Display:wght@400;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles/home.css">
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <div class="header-content">
+          <div class="logo">ZEHSSCWU Receipts Manager</div>
+          <div class="user-info">
+            <span id="current-user">Loading...</span>
+            <span id="current-date"></span>
+            <button
+              id="logout-btn"
+              class="btn-danger"
+              style="margin-left: 15px"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="tabs">
+        <div class="tab active" data-tab="dashboard">Dashboard</div>
+        <div class="tab" data-tab="generate">Generate Receipt</div>
+        <div class="tab" data-tab="history">Receipt History</div>
+        <div class="tab" data-tab="clients">Manage Clients</div>
+        <div class="tab" data-tab="settings">Settings</div>
+        <div class="tab" data-tab="reports">Financial Reports</div>
+      </div>
+
+      <!-- Dashboard Tab -->
+      <div id="dashboard" class="tab-content active">
+        <h2>Dashboard</h2>
+
+        <div class="dashboard-stats">
+          <div class="stat-card">
+            <div class="stat-label">Total Receipts</div>
+            <div class="stat-value" id="stat-total-receipts">0</div>
+            <div class="stat-label">All Time</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">This Month</div>
+            <div class="stat-value" id="stat-month-receipts">0</div>
+            <div class="stat-label" id="stat-month-label">Current Month</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Total Revenue</div>
+            <div class="stat-value" id="stat-total-revenue">$0.00</div>
+            <div class="stat-label">All Currencies</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Active Clients</div>
+            <div class="stat-value" id="stat-active-clients">0</div>
+            <div class="stat-label">Total Clients</div>
+          </div>
+        </div>
+
+        <h3>Recent Receipts</h3>
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Receipt #</th>
+              <th>Date</th>
+              <th>Client</th>
+              <th>Amount</th>
+              <th>Currency</th>
+              <th>Author</th>
+            </tr>
+          </thead>
+          <tbody id="dashboard-recent-receipts">
+            <!-- Recent receipts will be populated here -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Generate Receipt Tab -->
+      <div id="generate" class="tab-content">
+        <h2>Generate New Receipt</h2>
+
+        <div class="form-group">
+          <label for="client-select">Select Client</label>
+          <select id="client-select">
+            <option value="">-- Select Client --</option>
+          </select>
+        </div>
+
+        <div class="receipt-details">
+          <div>
+            <div class="form-group">
+              <label for="receipt-number">Receipt Number</label>
+              <input
+                type="text"
+                id="receipt-number"
+                placeholder="Auto-generated"
+                readonly
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="receipt-date">Date</label>
+              <input type="date" id="receipt-date" />
+            </div>
+
+            <div class="form-group">
+              <label for="currency">Currency</label>
+              <select id="currency">
+                <option value="USD">USD ($)</option>
+                <option value="ZWL">ZWL (Z$)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <div class="form-group">
+              <label for="payment-method">Payment Method</label>
+              <select id="payment-method">
+                <option value="Cash">Cash</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Check">Check</option>
+                <option value="Mobile Money">Mobile Money</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="reference-number">Reference Number (if any)</label>
+              <input type="text" id="reference-number" placeholder="Optional" />
+            </div>
+
+            <div class="form-group">
+              <label for="receipt-author">Author</label>
+              <select id="receipt-author">
+                <!-- Authors will be populated dynamically -->
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <h3>Items</h3>
+        <table class="items-table" id="items-table">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th>Quantity</th>
+              <th>Unit Price</th>
+              <th>Amount</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="items-body">
+            <tr>
+              <td>
+                <input
+                  type="text"
+                  class="item-desc"
+                  placeholder="Item description"
+                />
+              </td>
+              <td>
+                <input type="number" class="item-qty" value="1" min="1" />
+              </td>
+              <td>
+                <input
+                  type="number"
+                  class="item-price"
+                  value="0.00"
+                  step="0.01"
+                  min="0"
+                />
+              </td>
+              <td class="item-amount">0.00</td>
+              <td>
+                <button type="button" class="btn-danger remove-item">
+                  Remove
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <button id="add-item" class="btn-success">Add Item</button>
+
+        <div class="receipt-total">
+          Total: <span id="currency-symbol">$</span
+          ><span id="total-amount">0.00</span>
+        </div>
+
+        <div class="form-group">
+          <label for="notes">Notes</label>
+          <textarea
+            id="notes"
+            rows="3"
+            placeholder="Additional notes (optional)"
+          ></textarea>
+        </div>
+
+        <div class="action-buttons">
+          <button id="preview-receipt">Preview Receipt</button>
+          <button id="download-receipt" class="btn-success">
+            Download PDF
+          </button>
+          <button id="save-receipt">Save Receipt</button>
+          <button id="clear-generate-tab" class="btn-warning">Clear Tab</button>
+        </div>
+
+        <div class="receipt-preview" id="receipt-preview" style="display: none">
+          <div class="receipt-header">
+            <div id="preview-logo-container">
+              <!-- Logo will be inserted here -->
+            </div>
+            <h2>RECEIPT</h2>
+            <p id="preview-receipt-number">Receipt #:</p>
+            <p id="preview-date">Date:</p>
+          </div>
+
+          <div class="receipt-details">
+            <div>
+              <h3>From:</h3>
+              <p id="preview-business-info">
+                ZEHSSCWU<br />
+                PO BOX CY 95, <br>
+                CAUSEWAY<br />
+                HARARE<br />
+                Phone: <br>(0242) 700 902
+              </p>
+            </div>
+
+            <div>
+              <h3>To:</h3>
+              <p id="preview-client">Client Name</p>
+              <p id="preview-address">Client Address</p>
+            </div>
+          </div>
+
+          <table class="items-table">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>Qty</th>
+                <th>Unit Price</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody id="preview-items">
+              <!-- Items will be populated here -->
+            </tbody>
+          </table>
+
+          <div class="receipt-total">
+            Total: <span id="preview-currency-symbol">$</span
+            ><span id="preview-total">0.00</span>
+          </div>
+
+          <div class="form-group">
+            <p>
+              <strong>Payment Method:</strong>
+              <span id="preview-payment-method">Cash</span>
+            </p>
+            <p>
+              <strong>Reference:</strong>
+              <span id="preview-reference">N/A</span>
+            </p>
+            <p>
+              <strong>Author:</strong>
+              <span id="preview-author">Staff Member</span>
+            </p>
+          </div>
+
+          <div class="form-group">
+            <div id="preview-signature-container">
+              <!-- Signature will be inserted here -->
+            </div>
+          </div>
+
+          <div class="form-group">
+            <p>
+              <strong>Notes:</strong>
+              <span id="preview-notes">No additional notes</span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Receipt History Tab -->
+      <div id="history" class="tab-content">
+        <h2>Receipt History</h2>
+
+        <div class="filter-section">
+          <div class="form-group">
+            <label for="filter-client">Filter by Client</label>
+            <select id="filter-client">
+              <option value="">All Clients</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="filter-year">Filter by Year</label>
+            <select id="filter-year">
+              <option value="">All Years</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="filter-month">Filter by Month</label>
+            <select id="filter-month">
+              <option value="">All Months</option>
+              <option value="1">January</option>
+              <option value="2">February</option>
+              <option value="3">March</option>
+              <option value="4">April</option>
+              <option value="5">May</option>
+              <option value="6">June</option>
+              <option value="7">July</option>
+              <option value="8">August</option>
+              <option value="9">September</option>
+              <option value="10">October</option>
+              <option value="11">November</option>
+              <option value="12">December</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="filter-author">Filter by Author</label>
+            <select id="filter-author">
+              <option value="">All Authors</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="filter-currency">Filter by Currency</label>
+            <select id="filter-currency">
+              <option value="">All Currencies</option>
+              <option value="USD">USD</option>
+              <option value="ZWL">ZWL</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="search-receipt">Search Receipt Number</label>
+            <input
+              type="text"
+              id="search-receipt"
+              placeholder="Enter receipt number"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="search-client-name">Search Client Name</label>
+            <input
+              type="text"
+              id="search-client-name"
+              placeholder="Enter client name"
+            />
+          </div>
+        </div>
+
+        <div class="bulk-actions">
+          <h4>Bulk Operations</h4>
+          <div class="action-buttons">
+            <button id="select-all-receipts" class="btn-warning">
+              Select All
+            </button>
+            <button id="deselect-all-receipts" class="btn-warning">
+              Deselect All
+            </button>
+            <button id="bulk-download" class="btn-success">
+              Download Selected as ZIP
+            </button>
+          </div>
+        </div>
+
+        <button id="apply-filters">Apply Filters</button>
+        <button id="download-history" class="btn-success">
+          Download History as PDF
+        </button>
+        <button id="export-data" class="btn-warning">Export Data (CSV)</button>
+
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th width="30">
+                <input type="checkbox" id="select-all-checkbox" />
+              </th>
+              <th>Receipt #</th>
+              <th>Date</th>
+              <th>Client</th>
+              <th>Amount</th>
+              <th>Currency</th>
+              <th>Author</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="history-body">
+            <!-- History data will be populated here -->
+          </tbody>
+        </table>
+        
+      </div>
+
+      <!-- Manage Clients Tab -->
+      <div id="clients" class="tab-content">
+        <h2>Manage Clients</h2>
+
+        <h3>Add New Client</h3>
+        <div class="form-group">
+          <label for="client-name">Client Name *</label>
+          <input
+            type="text"
+            id="client-name"
+            placeholder="Enter client name"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="client-email">Email</label>
+          <input
+            type="email"
+            id="client-email"
+            placeholder="Enter client email"
+          />
+          <small
+            id="email-validation-message"
+            style="color: #e74c3c; display: none"
+            >Please enter a valid email address</small
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="client-phone">Phone</label>
+          <input
+            type="tel"
+            id="client-phone"
+            placeholder="Enter client phone"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="client-address">Address</label>
+          <textarea
+            id="client-address"
+            rows="3"
+            placeholder="Enter full mailing address"
+          ></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="client-tax-id">Tax ID (Optional)</label>
+          <input
+            type="text"
+            id="client-tax-id"
+            placeholder="Enter tax ID if applicable"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="client-category">Client Category</label>
+          <select id="client-category">
+            <option value="individual">Individual</option>
+            <option value="business">Business</option>
+            <option value="government">Government</option>
+          </select>
+        </div>
+
+        <button id="add-client" class="btn-success">Add Client</button>
+
+        <h3>Client List</h3>
+        <div class="client-list" id="client-list">
+          <!-- Client cards will be populated here -->
+        </div>
+      </div>
+
+      <!-- Settings Tab -->
+      <div id="settings" class="tab-content">
+        <h2>Application Settings</h2>
+
+        <div class="user-management" id="user-management-section" style="display: none">
+          <h3>User Management</h3>
+          <div class="form-group">
+            <label for="new-user-name">Add New User</label>
+            <input type="text" id="new-user-name" placeholder="Full Name" />
+          </div>
+
+          <div class="form-group">
+            <label for="new-user-email">Email</label>
+            <input
+              type="email"
+              id="new-user-email"
+              placeholder="Email address"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="new-user-role">Role</label>
+            <select id="new-user-role">
+              <option value="staff">Staff</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+
+          <button id="add-user" class="btn-success">Add User</button>
+
+          <h4>Current Users</h4>
+          <div class="user-list" id="user-list">
+            <!-- User cards will be populated here -->
+          </div>
+        </div>
+
+        <div class="action-buttons" style="margin-top: 30px">
+          <button id="export-all-data" class="btn-warning">
+            Export All Data
+          </button>
+          <button id="import-data" class="btn-warning">Import Data</button>
+          <button id="reset-data" class="btn-danger">Reset All Data</button>
+        </div>
+      </div>
+
+      <!-- Financial Reports Tab -->
+      <div id="reports" class="tab-content">
+        <h2>Financial Reports</h2>
+
+        <div class="settings-grid">
+          <div class="setting-card">
+            <h3>Generate Report</h3>
+            <div class="form-group">
+              <label for="report-period">Report Period</label>
+              <select id="report-period">
+                <option value="today">Today</option>
+                <option value="week">This Week</option>
+                <option value="month">This Month</option>
+                <option value="quarter">This Quarter</option>
+                <option value="year">This Year</option>
+                <option value="custom">Custom Range</option>
+              </select>
+            </div>
+
+            <div id="custom-range" style="display: none">
+              <div class="report-period">
+                <div class="form-group">
+                  <label for="start-date">Start Date</label>
+                  <input type="date" id="start-date" />
+                </div>
+                <div class="form-group">
+                  <label for="end-date">End Date</label>
+                  <input type="date" id="end-date" />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="report-currency">Currency</label>
+              <select id="report-currency">
+                <option value="all">All Currencies</option>
+                <option value="USD">USD Only</option>
+                <option value="ZWL">ZWL Only</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="report-author">Author</label>
+              <select id="report-author">
+                <option value="all">All Authors</option>
+              </select>
+            </div>
+
+            <button id="generate-report" class="btn-success">
+              Generate Financial Report
+            </button>
+            <button id="download-report" class="btn-warning">
+              Download Report PDF
+            </button>
+          </div>
+
+          <div class="setting-card">
+            <h3>Report Summary</h3>
+            <div id="report-summary">
+              <p>Generate a report to see summary statistics.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="report-results" style="display: none; margin-top: 30px">
+          <h3>Report Details</h3>
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Receipt #</th>
+                <th>Date</th>
+                <th>Client</th>
+                <th>Amount</th>
+                <th>Currency</th>
+                <th>Author</th>
+                <th>Payment Method</th>
+              </tr>
+            </thead>
+            <tbody id="report-results-body">
+              <!-- Report results will be populated here -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script src='script.js'></script>
+  </body>
+</html>

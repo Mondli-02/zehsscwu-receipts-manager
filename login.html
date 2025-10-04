@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Receipt Generator - Login</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="styles/login.css">
+  </head>
+  <body>
+    <div class="login-container">
+      <div class="logo">
+                
+        <h1>ZEHSSCWU Receipts Manager</h1>
+      </div>
+
+      <div class="error-message" id="error-message"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input
+            type="email"
+            id="email"
+            required
+            placeholder="Enter your email"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            required
+            placeholder="Enter your password"
+          />
+        </div>
+
+        <button type="submit">Login</button>
+      </form>
+
+      <div class="loading" id="loading">Logging in...</div>
+      <div class="links-container">
+        <p>Don't have an account? <a href="signup.html">Sign up here</a></p>
+        <a href="forgot_password.html">Forgot Password?</a>
+      </div> 
+
+    <script>
+      // Supabase configuration
+      const supabaseUrl = "https://hzhsadmbsrrtpiiienuf.supabase.co";
+      const supabaseKey =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6aHNhZG1ic3JydHBpaWllbnVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk0Nzg0OTgsImV4cCI6MjA3NTA1NDQ5OH0.VSkwJf0XXaffPr7RtJD4JrIzqDq5QIsP9e24BCyF2mM";
+      const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+   
+
+      document
+        .getElementById("login-form")
+        .addEventListener("submit", async function (e) {
+          e.preventDefault();
+
+          const email = document.getElementById("email").value;
+          const password = document.getElementById("password").value;
+          const errorMessage = document.getElementById("error-message");
+          const loading = document.getElementById("loading");
+
+          errorMessage.style.display = "none";
+          loading.style.display = "block";
+
+          try {
+            const { data, error } = await supabase.auth.signInWithPassword({
+              email: email,
+              password: password,
+            });
+
+            if (error) throw error;
+
+            // Store user session and redirect to dashboard
+            localStorage.setItem("supabaseUser", JSON.stringify(data.user));
+            window.location.href = "home.html";
+          } catch (error) {
+            errorMessage.textContent = error.message;
+            errorMessage.style.display = "block";
+            loading.style.display = "none";
+          }
+        });
+
+      // Check if user is already logged in
+      async function checkExistingSession() {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session) {
+          localStorage.setItem("supabaseUser", JSON.stringify(session.user));
+          window.location.href = "home.html";
+        }
+      }
+
+      // Initialize
+      checkExistingSession();
+    </script>
+  </body>
+</html>

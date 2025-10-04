@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt Generator - Sign Up</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="styles/signup.css">
+</head>
+<body>
+    <div class="signup-container">
+        <div class="logo">
+
+            <h1>Create Account</h1>
+        </div>
+
+        <div class="error-message" id="error-message"></div>
+        <div class="success-message" id="success-message" style="display: none; background: #2ecc71; color: white; padding: 10px; border-radius: 5px; margin-bottom: 20px; text-align: center;"></div>
+
+        <form id="signup-form">
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" required placeholder="Enter your email">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" required placeholder="Create a password (min. 6 characters)">
+            </div>
+
+            <div class="form-group">
+                <label for="confirm-password">Confirm Password</label>
+                <input type="password" id="confirm-password" required placeholder="Confirm your password">
+            </div>
+
+            <button type="submit">Create Account</button>
+        </form>
+
+        <div style="text-align: center; margin-top: 20px;">
+            <p>Already have an account? <a href="login.html" style="color: #3498db; text-decoration: none;">Sign in here</a></p>
+        </div>
+
+    </div>
+
+    <script>
+        const supabaseUrl = "https://hzhsadmbsrrtpiiienuf.supabase.co";
+        const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6aHNhZG1ic3JydHBpaWllbnVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk0Nzg0OTgsImV4cCI6MjA3NTA1NDQ5OH0.VSkwJf0XXaffPr7RtJD4JrIzqDq5QIsP9e24BCyF2mM";
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        // Logo loading code (same as login.html)
+
+        document.getElementById('signup-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirm-password').value;
+            const errorMessage = document.getElementById('error-message');
+            const successMessage = document.getElementById('success-message');
+            const loading = document.getElementById('loading');
+
+            errorMessage.style.display = 'none';
+            successMessage.style.display = 'none';
+
+            // Basic validation
+            if (password !== confirmPassword) {
+                errorMessage.textContent = "Passwords don't match";
+                errorMessage.style.display = 'block';
+                return;
+            }
+
+            if (password.length < 6) {
+                errorMessage.textContent = "Password must be at least 6 characters";
+                errorMessage.style.display = 'block';
+                return;
+            }
+
+            loading.style.display = 'block';
+
+            try {
+                const { data, error } = await supabase.auth.signUp({
+                    email: email,
+                    password: password,
+                });
+
+                if (error) throw error;
+
+                successMessage.textContent = "Account created successfully! Please check your email for verification.";
+                successMessage.style.display = 'block';
+                document.getElementById('signup-form').reset();
+                
+                // Optional: Auto-redirect after successful signup
+                setTimeout(() => {
+                    window.location.href = 'login.html';
+                }, 3000);
+
+            } catch (error) {
+                errorMessage.textContent = error.message;
+                errorMessage.style.display = 'block';
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
